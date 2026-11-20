@@ -3,11 +3,17 @@
 #include <variant>
 #include <map>
 #include <sstream>
+#include <vector>
+#include "../external/nlohmann/json.hpp"
+#include <filesystem>
+#include <cstdlib>
+#include <stdexcept>
+#include <fstream>
 
 namespace Database {
 	using Value = std::variant<bool, int, float, std::string>;
 
-	template<class T>
+	template <class T>
 	concept Savable =
 		std::same_as<T, std::string> ||
 		std::same_as<T, float> ||
@@ -33,9 +39,11 @@ namespace Database {
 
 			for (auto pair : data)
 			{
-				std::visit([](const auto& item) {
-					convertedData.insert_or_assign(pair.first, item);
-					}, *pair.second);
+				T* value = nullptr;
+				if (tryToGetValue(pair.first, value))
+				{
+					convertedData.insert(pair.first, (T)value);
+				}
 			}
 
 			return convertedData;
@@ -59,19 +67,24 @@ namespace Database {
 				return false;
 
 			std::visit([](const auto& item) {
-					value = &item;
+				value = &item;
 				}, *val);
 
 			return true;
 		}
 
-		void setValue(std::string& key, Value& value) {
+		void setValue(const std::string& key, const Value& value) {
 			data.insert_or_assign(key, value);
 		}
 
 		template<Savable T>
-		void setValue(std::string& key, T value) {
+		void setValue(const std::string& key, T value) {
 			setValue(key, Value(value));
+		}
+
+		void RemoveValue(std::string& key) {
+			if (data.contains(key))
+				data.erase(key);
 		}
 	};
 }
